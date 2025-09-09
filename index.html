@@ -1,0 +1,298 @@
+import React, { useMemo, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Plus, Package, Trash2 } from "lucide-react";
+
+const generateId = () => {
+  try {
+    if (typeof crypto !== "undefined" && typeof (crypto as any).randomUUID === "function") {
+      return (crypto as any).randomUUID();
+    }
+  } catch (e) {
+    // fall through
+  }
+  return Math.random().toString(36).slice(2);
+};
+
+interface Product {
+  id: string;
+  name: string;
+  getDescription(): string;
+  getPrice(): number;
+}
+
+class Phone implements Product {
+  id: string;
+  name: string;
+  constructor(name?: string) {
+    this.id = generateId();
+    this.name = name || "Phone";
+  }
+  getDescription() { return 📱 ${this.name} – A sleek smartphone.; }
+  getPrice() { return 499; }
+}
+
+class Laptop implements Product {
+  id: string;
+  name: string;
+  constructor(name?: string) {
+    this.id = generateId();
+    this.name = name || "Laptop";
+  }
+  getDescription() { return 💻 ${this.name} – Powerful and portable.; }
+  getPrice() { return 999; }
+}
+
+class Chair implements Product {
+  id: string;
+  name: string;
+  constructor(name?: string) {
+    this.id = generateId();
+    this.name = name || "Chair";
+  }
+  getDescription() { return 🪑 ${this.name} – Comfy wooden chair.; }
+  getPrice() { return 149; }
+}
+
+class Table implements Product {
+  id: string;
+  name: string;
+  constructor(name?: string) {
+    this.id = generateId();
+    this.name = name || "Table";
+  }
+  getDescription() { return 🛋 ${this.name} – Spacious study table.; }
+  getPrice() { return 249; }
+}
+
+class Shirt implements Product {
+  id: string;
+  name: string;
+  constructor(name?: string) {
+    this.id = generateId();
+    this.name = name || "Shirt";
+  }
+  getDescription() { return 👕 ${this.name} – 100% cotton tee.; }
+  getPrice() { return 29; }
+}
+
+class Jacket implements Product {
+  id: string;
+  name: string;
+  constructor(name?: string) {
+    this.id = generateId();
+    this.name = name || "Jacket";
+  }
+  getDescription() { return 🧥 ${this.name} – Warm and stylish.; }
+  getPrice() { return 89; }
+}
+
+abstract class ProductFactory {
+  abstract createProduct(kind: string, name?: string): Product;
+}
+
+class GadgetFactory extends ProductFactory {
+  createProduct(kind: string, name?: string): Product {
+    switch (kind) {
+      case "Phone": return new Phone(name);
+      case "Laptop": return new Laptop(name);
+      default: throw new Error(Unknown gadget: ${kind});
+    }
+  }
+}
+
+class FurnitureFactory extends ProductFactory {
+  createProduct(kind: string, name?: string): Product {
+    switch (kind) {
+      case "Chair": return new Chair(name);
+      case "Table": return new Table(name);
+      default: throw new Error(Unknown furniture: ${kind});
+    }
+  }
+}
+
+class ClothingFactory extends ProductFactory {
+  createProduct(kind: string, name?: string): Product {
+    switch (kind) {
+      case "Shirt": return new Shirt(name);
+      case "Jacket": return new Jacket(name);
+      default: throw new Error(Unknown clothing: ${kind});
+    }
+  }
+}
+
+const categories = ["Gadget", "Furniture", "Clothing"] as const;
+const kindsByCategory: Record<(typeof categories)[number], string[]> = {
+  Gadget: ["Phone", "Laptop"],
+  Furniture: ["Chair", "Table"],
+  Clothing: ["Shirt", "Jacket"],
+};
+
+function getFactory(category: (typeof categories)[number]): ProductFactory {
+  switch (category) {
+    case "Gadget": return new GadgetFactory();
+    case "Furniture": return new FurnitureFactory();
+    case "Clothing": return new ClothingFactory();
+    default: throw new Error(Unknown category: ${category});
+  }
+}
+
+export default function FactoryMethodDemo(): JSX.Element {
+  const [category, setCategory] = useState<(typeof categories)[number]>("Gadget");
+  const [kind, setKind] = useState<string>("Phone");
+  const [name, setName] = useState<string>("");
+  const [items, setItems] = useState<Product[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const availableKinds = useMemo(() => kindsByCategory[category], [category]);
+
+  const handleCreate = () => {
+    setError(null);
+    try {
+      const factory = getFactory(category);
+      const product = factory.createProduct(kind, name.trim() || undefined);
+      setItems((prev) => [product, ...prev]);
+      setName("");
+    } catch (err: any) {
+      setError(err?.message ?? "Failed to create product");
+    }
+  };
+
+  const removeItem = (id: string) => setItems((prev) => prev.filter(p => p.id !== id));
+
+  const total = useMemo(() => items.reduce((sum, p) => sum + p.getPrice(), 0), [items]);
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 text-slate-800 p-6">
+      <div className="max-w-5xl mx-auto">
+        <header className="mb-6">
+          <h1 className="text-3xl md:text-4xl font-bold tracking-tight flex items-center gap-3">
+            <Package className="w-8 h-8" /> Factory Method: Product Creator
+          </h1>
+          <p className="text-slate-600 mt-2">
+            Create products via an abstract <span className="font-semibold">Factory Method</span>.
+            Subclasses decide which concrete class to instantiate — keeping your app loosely coupled and easy to extend.
+          </p>
+        </header>
+
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-white rounded-2xl shadow p-5 grid md:grid-cols-3 gap-4 border border-slate-100"
+        >
+          <div className="flex flex-col gap-2">
+            <label className="text-sm text-slate-500">Category (Factory)</label>
+            <select
+              value={category}
+              onChange={(e) => {
+                const c = e.target.value as (typeof categories)[number];
+                setCategory(c);
+                setKind(kindsByCategory[c][0]);
+              }}
+              className="rounded-xl border-slate-300 focus:ring-2 focus:ring-slate-400 py-2 px-3"
+            >
+              {categories.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <label className="text-sm text-slate-500">Product Kind</label>
+            <select
+              value={kind}
+              onChange={(e) => setKind(e.target.value)}
+              className="rounded-xl border-slate-300 focus:ring-2 focus:ring-slate-400 py-2 px-3"
+            >
+              {availableKinds.map((k) => (
+                <option key={k} value={k}>{k}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <label className="text-sm text-slate-500">Name (optional)</label>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={Custom ${kind} name...}
+              className="rounded-xl border-slate-300 focus:ring-2 focus:ring-slate-400 py-2 px-3"
+            />
+          </div>
+
+          <div className="md:col-span-3 flex items-end justify-end">
+            <button
+              onClick={handleCreate}
+              className="inline-flex items-center gap-2 rounded-2xl shadow px-4 py-2 bg-slate-900 text-white hover:bg-slate-800"
+            >
+              <Plus className="w-4 h-4" /> Create Product
+            </button>
+          </div>
+
+          {error && (
+            <div className="md:col-span-3 text-rose-600 text-sm">{error}</div>
+          )}
+        </motion.div>
+
+        <section className="mt-6">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-xl font-semibold">Inventory</h2>
+            <div className="text-sm text-slate-600">Total: ${total.toFixed(2)}</div>
+          </div>
+
+          <AnimatePresence initial={false}>
+            {items.length === 0 ? (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="text-slate-500 text-sm bg-white border border-dashed border-slate-300 rounded-2xl p-6"
+              >
+                No products yet. Choose a category, pick a kind, and click <span className="font-medium">Create Product</span>.
+              </motion.div>
+            ) : (
+              <div className="grid md:grid-cols-2 gap-4">
+                {items.map((p) => (
+                  <motion.div
+                    key={p.id}
+                    layout
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.98 }}
+                    className="bg-white rounded-2xl shadow p-4 border border-slate-100"
+                  >
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <div className="font-semibold">{p.name}</div>
+                        <div className="text-slate-600 text-sm mt-1">{p.getDescription()}</div>
+                      </div>
+                      <button
+                        onClick={() => removeItem(p.id)}
+                        className="p-2 rounded-xl hover:bg-slate-100"
+                        title="Remove"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="mt-3 text-sm text-slate-700">
+                      Price: <span className="font-medium">${p.getPrice().toFixed(2)}</span>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            )}
+          </AnimatePresence>
+        </section>
+
+        <section className="mt-8 text-sm text-slate-600 leading-6">
+          <h3 className="text-base font-semibold text-slate-800 mb-2">How this implements the Factory Method</h3>
+          <ul className="list-disc pl-5 space-y-1">
+            <li><span className="font-medium">Product interface</span> (<code>Product</code>) defines <code>getDescription</code> / <code>getPrice</code>.</li>
+            <li><span className="font-medium">Concrete Products</span> (<code>Phone</code>, <code>Laptop</code>, <code>Chair</code>, <code>Table</code>, <code>Shirt</code>, <code>Jacket</code>) implement that interface.</li>
+            <li><span className="font-medium">Creator (Factory)</span> is <code>ProductFactory</code> with an abstract <code>createProduct</code> method.</li>
+            <li><span className="font-medium">Concrete Factories</span> (<code>GadgetFactory</code>, <code>FurnitureFactory</code>, <code>ClothingFactory</code>) override the <code>createProduct</code> to decide which product class to instantiate.</li>
+            <li>The UI never uses <code>new Phone()</code> directly in components — it goes through the factory, keeping the code <em>loosely coupled</em> and <em>extensible</em>.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}
